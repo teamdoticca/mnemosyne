@@ -49,14 +49,9 @@ internal static class DocumentSemanticsClassifier
             }
         }
 
-        if (string.IsNullOrWhiteSpace(statusRaw) && docKind == DocumentKind.Index)
-        {
-            statusRaw = TryInferAggregateStatusFromTables(bodyLines, conventions);
-            if (!string.IsNullOrWhiteSpace(statusRaw))
-            {
-                rulesFired?.Add($"table-aggregate: {statusRaw}");
-            }
-        }
+        // Index boards (ROADMAP / plans/readme) carry per-row Status in tables for overview —
+        // do not promote any cell (e.g. one "blocked" epic) to the whole file's lifecycle.
+        // Consumers use planningRowsJson / Status-table parse for row truth.
 
         var lifecycle = NormalizeLifecycle(statusRaw, lower, conventions, rulesFired);
         var planningRef = !string.IsNullOrWhiteSpace(frontMatter.PlanningRef)
@@ -88,6 +83,15 @@ internal static class DocumentSemanticsClassifier
         if (string.IsNullOrEmpty(lower))
         {
             return DocumentKind.Unknown;
+        }
+
+        // Evidence boards are indexes of gates/notes — never Epic, even when a broad
+        // `…/epics/**/README.md` convention would otherwise match a nested evidence README.
+        if (PathConventionMatcher.MatchesGlob(lower, "**/evidence/**") ||
+            PathConventionMatcher.MatchesGlob(lower, "**/evidence.md"))
+        {
+            rulesFired?.Add("builtin: evidence → Index");
+            return DocumentKind.Index;
         }
 
         foreach (var rule in conventions.PathDocKindRules)
@@ -442,228 +446,6 @@ internal static class DocumentSemanticsClassifier
         }
 
         return null;
-    }
-
-    private static string? TryInferAggregateStatusFromTables(
-        IReadOnlyList<string> bodyLines,
-        MarkdownConventionsOptions conventions)
-    {
-        int? statusCol = null;
-        var tokens = new List<string>();
-        var columns = conventions.StatusTableColumns.Count > 0
-            ? conventions.StatusTableColumns
-            : ["Status", "State"];
-
-        foreach (var raw in bodyLines)
-        {
-            var line = raw.Trim();
-            // GFM allows tables without a leading pipe ("Epic | Status").
-            if (!line.Contains('|', StringComparison.Ordinal))
-            {
-                statusCol = null;
-                continue;
-            }
-
-            var cells = SplitMarkdownTableCells(line);
-            if (cells.Count == 0 || cells.All(IsMarkdownTableSeparatorCell))
-            {
-                continue;
-            }
-
-            if (statusCol is null)
-            {
-                for (var i = 0; i < cells.Count; i++)
-                {
-                    if (PathConventionMatcher.SegmentEqualsAny(cells[i], columns))
-                    {
-                        statusCol = i;
-                        break;
-                    }
-                }
-
-                continue;
-            }
-
-            if (statusCol.Value >= cells.Count)
-            {
-                continue;
-            }
-
-            if (TryMapStatusCell(cells[statusCol.Value], conventions, out var token))
-            {
-                tokens.Add(token);
-            }
-        }
-
-        if (tokens.Count == 0)
-        {
-            return null;
-        }
-
-        if (tokens.Exists(t => t is "blocked"))
-        {
-            return "blocked";
-        }
-
-        if (tokens.Exists(t => t is "active"))
-        {
-            return "active";
-        }
-
-        if (tokens.Exists(t => t is "deferred"))
-        {
-            return "deferred";
-        }
-
-        if (tokens.Exists(t => t is "planned"))
-        {
-            return "planned";
-        }
-
-        if (tokens.Exists(t => t is "draft"))
-        {
-            return "draft";
-        }
-
-        if (tokens.TrueForAll(t => t is "done"))
-        {
-            return "done";
-        }
-
-        return null;
-    }
-
-    private static List<string> SplitMarkdownTableCells(string line)
-    {
-        var trimmed = line.Trim();
-        if (trimmed.StartsWith('|'))
-        {
-            trimmed = trimmed[1..];
-        }
-
-        if (trimmed.EndsWith('|'))
-        {
-            trimmed = trimmed[..^1];
-        }
-
-        return trimmed.Split('|').Select(static c => c.Trim()).ToList();
-    }
-
-    private static bool IsMarkdownTableSeparatorCell(string cell) =>
-        cell.Length > 0 && cell.All(static ch => ch is '-' or ':' or ' ');
-
-    private static bool TryMapStatusCell(
-        string cell,
-        MarkdownConventionsOptions conventions,
-        out string token)
-    {
-        token = "";
-        var s = cell.Trim().Trim('`').Trim('*');
-        if (string.IsNullOrWhiteSpace(s))
-        {
-            return false;
-        }
-
-        if (conventions.StatusTokenAliases.TryGetValue(s, out var alias))
-        {
-            if (alias.Equals("Active", StringComparison.OrdinalIgnoreCase))
-            {
-                token = "active";
-                return true;
-            }
-
-            if (alias.Equals("Done", StringComparison.OrdinalIgnoreCase))
-            {
-                token = "done";
-                return true;
-            }
-
-            if (alias.Equals("Planned", StringComparison.OrdinalIgnoreCase))
-            {
-                token = "planned";
-                return true;
-            }
-
-            if (alias.Equals("Draft", StringComparison.OrdinalIgnoreCase))
-            {
-                token = "draft";
-                return true;
-            }
-
-            if (alias.Equals("Blocked", StringComparison.OrdinalIgnoreCase))
-            {
-                token = "blocked";
-                return true;
-            }
-
-            if (alias.Equals("Deferred", StringComparison.OrdinalIgnoreCase))
-            {
-                token = "deferred";
-                return true;
-            }
-        }
-
-        var lower = s.ToLowerInvariant();
-        if (lower.Equals("blocked", StringComparison.Ordinal) ||
-            lower.Equals("block", StringComparison.Ordinal) ||
-            lower.StartsWith("blocked ", StringComparison.Ordinal))
-        {
-            token = "blocked";
-            return true;
-        }
-
-        if (lower.Equals("deferred", StringComparison.Ordinal) ||
-            lower.Equals("defer", StringComparison.Ordinal) ||
-            lower.StartsWith("deferred ", StringComparison.Ordinal))
-        {
-            token = "deferred";
-            return true;
-        }
-
-        if (lower.StartsWith("in progress", StringComparison.Ordinal) ||
-            lower.StartsWith("in_progress", StringComparison.Ordinal) ||
-            lower.Equals("active", StringComparison.Ordinal) ||
-            lower.Equals("wip", StringComparison.Ordinal) ||
-            lower.Equals("ip", StringComparison.Ordinal) ||
-            lower.StartsWith("active ", StringComparison.Ordinal) ||
-            lower.StartsWith("active—", StringComparison.Ordinal) ||
-            lower.StartsWith("active-", StringComparison.Ordinal))
-        {
-            token = "active";
-            return true;
-        }
-
-        if (lower.Equals("planned", StringComparison.Ordinal) ||
-            lower.StartsWith("planned ", StringComparison.Ordinal))
-        {
-            token = "planned";
-            return true;
-        }
-
-        if (lower.Equals("draft", StringComparison.Ordinal) ||
-            lower.StartsWith("draft ", StringComparison.Ordinal))
-        {
-            token = "draft";
-            return true;
-        }
-
-        if (lower.Equals("done", StringComparison.Ordinal) ||
-            lower.Equals("complete", StringComparison.Ordinal) ||
-            lower.Equals("completed", StringComparison.Ordinal) ||
-            lower.Equals("shipped", StringComparison.Ordinal) ||
-            lower.Equals("pass", StringComparison.Ordinal) ||
-            lower.Equals("passed", StringComparison.Ordinal) ||
-            lower.StartsWith("done ", StringComparison.Ordinal) ||
-            lower.StartsWith("done—", StringComparison.Ordinal) ||
-            lower.StartsWith("done-", StringComparison.Ordinal) ||
-            lower.StartsWith("complete ", StringComparison.Ordinal) ||
-            lower.StartsWith("shipped ", StringComparison.Ordinal))
-        {
-            token = "done";
-            return true;
-        }
-
-        return false;
     }
 
     private static IReadOnlyList<DocumentKeySection> DetectKeySections(

@@ -139,7 +139,7 @@ public class DocumentSemanticsTests
     }
 
     [Fact]
-    public void Roadmap_table_all_done_is_done()
+    public void Roadmap_table_all_done_does_not_set_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -153,12 +153,12 @@ public class DocumentSemanticsTests
             new MarkdownParseOptions { Path = "docs/roadmap.md" });
 
         doc.Semantics.DocKind.Should().Be(DocumentKind.Index);
-        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Done);
-        doc.Semantics.StatusRaw.Should().Be("done");
+        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Unknown);
+        doc.Semantics.StatusRaw.Should().BeNullOrWhiteSpace();
     }
 
     [Fact]
-    public void Roadmap_table_with_open_epic_is_active()
+    public void Roadmap_table_with_open_epic_does_not_set_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -171,12 +171,12 @@ public class DocumentSemanticsTests
             """,
             new MarkdownParseOptions { Path = "docs/roadmap.md" });
 
-        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Active);
-        doc.Semantics.StatusRaw.Should().Be("active");
+        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Unknown);
+        doc.Semantics.StatusRaw.Should().BeNullOrWhiteSpace();
     }
 
     [Fact]
-    public void Explicit_status_header_wins_over_table_aggregate()
+    public void Explicit_status_header_sets_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -293,7 +293,7 @@ public class DocumentSemanticsTests
     }
 
     [Fact]
-    public void Roadmap_table_with_blocked_row_aggregates_blocked()
+    public void Roadmap_table_with_blocked_row_does_not_set_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -306,8 +306,8 @@ public class DocumentSemanticsTests
             """,
             new MarkdownParseOptions { Path = "docs/roadmap.md" });
 
-        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Blocked);
-        doc.Semantics.StatusRaw.Should().Be("blocked");
+        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Unknown);
+        doc.Semantics.StatusRaw.Should().BeNullOrWhiteSpace();
     }
 
     [Fact]

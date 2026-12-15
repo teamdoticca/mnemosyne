@@ -51,7 +51,7 @@ public class LifecycleCoverageTests
     }
 
     [Fact]
-    public void Table_all_deferred_aggregates_deferred()
+    public void Table_deferred_cells_do_not_set_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -64,12 +64,12 @@ public class LifecycleCoverageTests
             """,
             new MarkdownParseOptions { Path = "docs/roadmap.md" });
 
-        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Deferred);
-        doc.Semantics.StatusRaw.Should().Be("deferred");
+        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Unknown);
+        doc.Semantics.StatusRaw.Should().BeNullOrWhiteSpace();
     }
 
     [Fact]
-    public void Table_all_draft_aggregates_draft()
+    public void Table_all_draft_does_not_set_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -82,11 +82,11 @@ public class LifecycleCoverageTests
             """,
             new MarkdownParseOptions { Path = "docs/roadmap.md" });
 
-        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Draft);
+        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Unknown);
     }
 
     [Fact]
-    public void Table_all_planned_aggregates_planned()
+    public void Table_all_planned_does_not_set_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -99,11 +99,11 @@ public class LifecycleCoverageTests
             """,
             new MarkdownParseOptions { Path = "docs/roadmap.md" });
 
-        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Planned);
+        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Unknown);
     }
 
     [Fact]
-    public void Table_pass_cell_counts_as_done_via_alias()
+    public void Table_pass_cells_do_not_set_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -116,12 +116,12 @@ public class LifecycleCoverageTests
             """,
             new MarkdownParseOptions { Path = "docs/roadmap.md" });
 
-        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Done);
-        doc.Semantics.StatusRaw.Should().Be("done");
+        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Unknown);
+        doc.Semantics.StatusRaw.Should().BeNullOrWhiteSpace();
     }
 
     [Fact]
-    public void Table_blocked_prefix_cell_maps_blocked()
+    public void Table_blocked_cell_does_not_set_index_lifecycle()
     {
         var doc = MnemosyneFacade.Parse(
             """
@@ -134,7 +134,7 @@ public class LifecycleCoverageTests
             """,
             new MarkdownParseOptions { Path = "docs/roadmap.md" });
 
-        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Blocked);
+        doc.Semantics.Lifecycle.Should().Be(DocumentLifecycle.Unknown);
     }
 
     [Fact]

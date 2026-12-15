@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.7 - 2026-12-15
+
+### Fixed
+
+- Index documents (ROADMAP / plans boards) no longer inherit a Status-table cell as the whole-file lifecycle. One `blocked` row no longer marks `documentation/plans/readme.md` (or similar Indexes) as Blocked; row truth stays in Status tables for overview consumers.
+- Paths under `**/evidence/**` (and `evidence.md`) classify as `Index` before custom `pathDocKindRules`, so nested evidence READMEs are not treated as Epics by broad `…/epics/**/README.md` patterns.
+
+### Changed
+
+- Removed Index table-aggregate status inference (`table-aggregate:` explain rule).
+
 ## 0.1.6 - 2026-09-27
 
 ### Added
