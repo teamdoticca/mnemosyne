@@ -2,7 +2,7 @@ name: pack-nuget
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -125,8 +125,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Require a release commit on main
-        run: git merge-base --is-ancestor HEAD origin/main
+      - name: Require a release commit on master
+        run: git merge-base --is-ancestor HEAD origin/master
       - uses: actions/download-artifact@v8
         with:
           name: mnemosyne-nuget
